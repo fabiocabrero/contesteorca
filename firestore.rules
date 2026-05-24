@@ -1,0 +1,50 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Caminho base da aplicação
+    match /artifacts/grupo-orca-contest/{document=**} {
+      
+      // Função: Verifica se o usuário está logado com conta real (Google)
+      function isStaff() {
+        return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
+      }
+
+      // Função: Busca o papel (role) do usuário no banco de dados
+      function getUserRole() {
+        return get(/databases/$(database)/documents/artifacts/grupo-orca-contest/public/data/user_profiles/$(request.auth.uid)).data.role;
+      }
+
+      // Função: Verifica se é Admin
+      function isAdmin() {
+        return isStaff() && getUserRole() == 'admin';
+      }
+
+      // 1. Perfis de Usuário
+      match /public/data/user_profiles/{userId} {
+        allow read: if request.auth != null;
+        // O usuário pode criar seu próprio perfil no primeiro login, 
+        // mas só um Admin pode alterar o 'role' de alguém depois.
+        allow create: if isStaff() && request.auth.uid == userId;
+        allow update, delete: if isAdmin();
+      }
+
+      // 2. Participantes
+      match /public/data/participants/{participantId} {
+        // Leitura pública para consulta de certificados
+        allow read: if true;
+        // Cadastro e Edição: Permitido para Staff (Admin ou Standard)
+        allow create, update: if isStaff();
+        // Exclusão: APENAS Admins podem deletar registros
+        allow delete: if isAdmin();
+      }
+
+      // 3. Configurações (Base do PDF/Imagem)
+      match /public/data/settings/global {
+        allow read: if true;
+        // Apenas Admins podem alterar a imagem de fundo do certificado
+        allow write: if isAdmin();
+      }
+    }
+  }
+}

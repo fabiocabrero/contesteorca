@@ -1,0 +1,28 @@
+Pontos de parada.txt
+parei na mensagem okk, podemos continuar entáo, daí para baixo não foi feito nada
+
+
+17/05 
+
+Parei em
+vamos fazer todas as sugestões da busca rapida e do depois o item 3 foi o último aplicado
+
+
+Falta ainda
+    implementar uso dos placeholders no certificado
+    logo do orca
+    Página com botão para logar
+    Tela de abertura com o formulário do participante
+    tela de login ir direto para a tela de admin
+    criar tela para cadastrar e gerenciar usuarios com dois perfis, admin e padrao, o admin faz tudo, o padrao pode somente gerenciar os participantes
+
+19/05
+Parado AQUI
+
+O botão excluir entra AQUI
+
+Substitua tudo por isto:
+
+
+21/05
+etapa 1 instalar pwa
