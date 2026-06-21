@@ -1,229 +1,97 @@
-import {
-  PDFDocument,
-  rgb,
-  StandardFonts
-} from "pdf-lib";
-
+import jsPDF from "jspdf";
 import QRCode from "qrcode";
 
-import {
-  doc,
-  getDoc
-} from "firebase/firestore";
+async function loadImageAsBase64(url) {
+  const response = await fetch(url);
+  const blob = await response.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
 
-import { db } from "../firebase/firebase";
+function getParticipantValue(participant, fieldId) {
+  const map = {
+    nome: participant.fullName || participant.name || "",
+    fullName: participant.fullName || participant.name || "",
+    callsign: participant.callsign || "",
+    station: participant.station || "",
+  };
+  return map[fieldId] || "";
+}
 
-export async function generateCertificate(data) {
+export async function generateCertificate(participant, template) {
+  if (!template?.backgroundUrl) {
+    alert("Template do certificado não configurado. Contate o administrador.");
+    return;
+  }
 
   try {
+    const bgBase64 = await loadImageAsBase64(template.backgroundUrl);
 
-    const templateRef = doc(
-      db,
-      "settings",
-      "certificateTemplate"
-    );
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = bgBase64;
+    });
 
-    const templateSnap =
-      await getDoc(templateRef);
+    const W = template.naturalWidth || img.naturalWidth;
+    const H = template.naturalHeight || img.naturalHeight;
+    const isLandscape = W > H;
 
-    if (!templateSnap.exists()) {
+    const pdf = new jsPDF({
+      orientation: isLandscape ? "landscape" : "portrait",
+      unit: "px",
+      format: [W, H],
+      hotfixes: ["px_scaling"],
+    });
 
-      alert(
-        "Template não configurado."
-      );
+    const ext = bgBase64.includes("image/png") ? "PNG" : "JPEG";
+    pdf.addImage(bgBase64, ext, 0, 0, W, H);
 
-      return;
+    // Campos de texto
+    for (const field of template.fields) {
+      if (!field.visible) continue;
+      if (field.id === "qrcode") continue;
+
+      const value = getParticipantValue(participant, field.id);
+      if (!value) continue;
+
+      const x = (field.x / 100) * W;
+      const y = (field.y / 100) * H;
+
+      pdf.setFontSize(field.fontSize);
+      pdf.setTextColor(field.color || "#000000");
+      pdf.setFont(field.fontFamily || "helvetica", field.bold ? "bold" : "normal");
+      pdf.text(value, x, y, { align: field.align || "center", baseline: "middle" });
     }
 
-    const template =
-      templateSnap.data();
-
-    const layout =
-      template.layout || {};
-
-    const pdfBase64 =
-      template.pdfBase64;
-
-    if (!pdfBase64) {
-
-      alert(
-        "PDF base não encontrado."
-      );
-
-      return;
-    }
-
-    const base64Data =
-      pdfBase64.split(",")[1];
-
-    const binaryString =
-      atob(base64Data);
-
-    const bytes =
-      Uint8Array.from(
-        binaryString,
-        (char) =>
-          char.charCodeAt(0)
-      );
-
-    const existingPdfBytes =
-      bytes.buffer;
-
-    const pdfDoc =
-      await PDFDocument.load(
-        existingPdfBytes
-      );
-
-    const pages =
-      pdfDoc.getPages();
-
-    const page =
-      pages[0];
-
-    const font =
-      await pdfDoc.embedFont(
-        StandardFonts.Helvetica
-      );
-
-    Object.entries(layout)
-      .forEach(
-        ([field, config]) => {
-
-        if (
-          field === "qrcode"
-        ) {
-          return;
-        }
-
-        const value =
-          data[field];
-
-        if (!value) {
-          return;
-        }
-
-        page.drawText(
-          String(value),
-          {
-            x:
-              config.x *
-              page.getWidth(),
-
-            y:
-              page.getHeight() -
-              (
-                config.y *
-                page.getHeight()
-              ),
-
-            size:
-              config.size || 18,
-
-            font,
-
-            color: rgb(
-              0,
-              0,
-              0
-            )
-          }
-        );
-
+    // QR Code
+    const qrField = template.fields.find((f) => f.id === "qrcode" && f.visible);
+    if (qrField) {
+      const certUrl = `${window.location.origin}/certificado/${participant.number}`;
+      const qrDataUrl = await QRCode.toDataURL(certUrl, {
+        width: 256,
+        margin: 1,
+        color: { dark: "#000000", light: "#ffffff" },
       });
 
-    if (layout.qrcode) {
+      const size = qrField.size || 80;
+      const x = (qrField.x / 100) * W - size / 2;
+      const y = (qrField.y / 100) * H - size / 2;
 
-      const qrUrl =
-        `${window.location.origin}/certificado/${data.number}`;
-
-      const qrImage =
-        await QRCode.toDataURL(
-          qrUrl
-        );
-
-      const qrBase64 =
-        qrImage.split(",")[1];
-
-      const qrBinary =
-        atob(qrBase64);
-
-      const qrBytes =
-        Uint8Array.from(
-          qrBinary,
-          (char) =>
-            char.charCodeAt(0)
-        );
-
-      const qrEmbed =
-        await pdfDoc.embedPng(
-          qrBytes
-        );
-
-      page.drawImage(
-        qrEmbed,
-        {
-          x:
-            layout.qrcode.x *
-            page.getWidth(),
-
-          y:
-            page.getHeight() -
-            (
-              layout.qrcode.y *
-              page.getHeight()
-            ) -
-            100,
-
-          width:
-            layout.qrcode.size || 100,
-
-          height:
-            layout.qrcode.size || 100
-        }
-      );
+      pdf.addImage(qrDataUrl, "PNG", x, y, size, size);
     }
 
-    const pdfBytes =
-      await pdfDoc.save();
+    pdf.save(`certificado-${participant.callsign || participant.number}.pdf`);
 
-    const blob =
-      new Blob(
-        [pdfBytes],
-        {
-          type:
-            "application/pdf"
-        }
-      );
-
-    const url =
-      URL.createObjectURL(blob);
-
-    const link =
-      document.createElement("a");
-
-    link.href = url;
-
-    link.download =
-      `certificado-${data.number}.pdf`;
-
-    document.body.appendChild(
-      link
-    );
-
-    link.click();
-
-    document.body.removeChild(
-      link
-    );
-
-    URL.revokeObjectURL(url);
-
+    return true;
   } catch (error) {
-
-    console.error(error);
-
-    alert(
-      "Erro ao gerar certificado"
-    );
+    console.error("Erro ao gerar certificado:", error);
+    alert("Erro ao gerar o certificado. Tente novamente.");
+    return false;
   }
 }
