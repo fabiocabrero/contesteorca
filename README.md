@@ -8,7 +8,7 @@ Sistema do conteste do Grupo Orca: confirmação de participação, certificado 
 - **Baixar para Windows, macOS ou Linux:** [versões](https://github.com/fabiocabrero/contesteorca/releases)
 
 O aplicativo de computador fica em `desktop/` (Electron) e abre o site numa janela própria. Para testar: `cd desktop && npm install && npm start`.
-Uma tag `v*` monta e publica os três sistemas pelo GitHub Actions.
+Para publicar uma versão, mude `version` em `desktop/package.json`: ao entrar na `main`, o GitHub Actions monta e publica os três sistemas.
 
 ---
 
