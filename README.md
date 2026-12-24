@@ -1,3 +1,17 @@
+# Conteste Grupo Orca
+
+Sistema do conteste do Grupo Orca: confirmação de participação, certificado e painel dos organizadores.
+
+![Tela de participação](docs/img/conteste.png)
+
+- **Usar no navegador:** <https://grupo-orca.web.app>
+- **Baixar para Windows, macOS ou Linux:** [versões](https://github.com/fabiocabrero/contesteorca/releases)
+
+O aplicativo de computador fica em `desktop/` (Electron) e abre o site numa janela própria. Para testar: `cd desktop && npm install && npm start`.
+Uma tag `v*` monta e publica os três sistemas pelo GitHub Actions.
+
+---
+
 # React + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.

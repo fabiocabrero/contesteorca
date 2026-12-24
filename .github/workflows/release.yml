@@ -1,0 +1,64 @@
+# Monta o aplicativo de computador (pasta desktop) para Windows, macOS e Linux. Uma tag v* publica a versão.
+name: executáveis
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: ["desktop/**", ".github/workflows/release.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  montar:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npm run montar
+      - name: abre o aplicativo montado
+        run: |
+          case "$RUNNER_OS" in
+            Windows) "dist/win-unpacked/Conteste Grupo Orca.exe" --teste ;;
+            macOS) codesign --verify --deep "dist/mac-universal/Conteste Grupo Orca.app"
+                   "dist/mac-universal/Conteste Grupo Orca.app/Contents/MacOS/Conteste Grupo Orca" --teste ;;
+            Linux) APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a dist/*.AppImage --teste --no-sandbox ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.os }}
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.dmg
+            desktop/dist/*.AppImage
+          if-no-files-found: error
+  publicar:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: montar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: pacotes
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd pacotes && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" * --title "Conteste Grupo Orca ${GITHUB_REF_NAME#v}" --notes-file ../desktop/NOTAS.md
