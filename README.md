@@ -1,3 +1,13 @@
+# Conteste Grupo Orca
+
+Sistema do conteste do Grupo Orca: confirmação de participação, certificado e painel dos organizadores.
+
+![Tela de participação](docs/img/conteste.png)
+
+- **Usar no navegador:** <https://grupo-orca.web.app>
+
+---
+
 # React + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
