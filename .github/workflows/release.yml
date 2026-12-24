@@ -29,6 +29,8 @@ jobs:
           cache-dependency-path: desktop/package-lock.json
       - run: npm ci
       - run: npm run montar
+        env:
+          CSC_FOR_PULL_REQUEST: true # só a assinatura local (ad hoc) do macOS; não há certificado nem segredo aqui
       - name: abre o aplicativo montado
         run: |
           case "$RUNNER_OS" in
